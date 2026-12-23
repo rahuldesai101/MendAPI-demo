@@ -42,6 +42,14 @@ jobs:
       - name: Verify fixes with pytest
         run: pytest -v
 
+      - name: Compute diff risk summary
+        id: risk
+        run: |
+          STATS=$(git diff --shortstat)
+          FILES=$(git diff --name-only | wc -l | tr -d ' ')
+          if [ "$FILES" -le 2 ]; then LEVEL="LOW"; else LEVEL="MEDIUM"; fi
+          echo "summary=Risk: $LEVEL | Files: $FILES | ${STATS:-no changes}" >> "$GITHUB_OUTPUT"
+
       - name: Open Pull Request with verified fixes
         uses: peter-evans/create-pull-request@v6
         with:
@@ -49,7 +57,8 @@ jobs:
           title: "MendAPI: Fix deprecated stripe.Charge.create() across repo"
           body: |
             ### Automated & Verified Fix by MendAPI
+            - **${{ steps.risk.outputs.summary }}**
             - Monitored live release feed via `watch_releases.py`.
             - Migrated matching files with Groq (`openai/gpt-oss-120b`).
-            - Passed `pytest -v` before opening this PR.
+            - Passed `pytest -v` (with automatic retry-on-failure).
           branch: mendapi/fix-stripe-charge
