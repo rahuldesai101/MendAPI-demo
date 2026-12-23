@@ -23,5 +23,41 @@
     <div class="card"><strong>2. Patch &amp; Test</strong><br/>Rewrites affected files and runs automated tests.</div>
     <div class="card"><strong>3. PR Ready</strong><br/>Delivers a clean diff with zero manual toil.</div>
   </div>
+  <section style="margin-top: 2.5rem; border-top: 1px solid #e5e7eb; padding-top: 1.5rem;">
+    <h2 style="font-size: 1.25rem; margin-bottom: 0.75rem;">Running Application Details</h2>
+    <dl style="display: grid; grid-template-columns: 180px 1fr; gap: 0.5rem 1rem; font-size: 0.95rem;">
+      <dt><strong>Repository</strong></dt>
+      <dd><a href="https://github.com/rahuldesai101/MendAPI-demo">rahuldesai101/MendAPI-demo</a></dd>
+
+      <dt><strong>Model</strong></dt>
+      <dd>Groq — <code>openai/gpt-oss-120b</code></dd>
+
+      <dt><strong>Runner</strong></dt>
+      <dd>GitHub Actions (<code>ubuntu-latest</code>, manual + 09:00 UTC cron)</dd>
+
+      <dt><strong>Pipeline</strong></dt>
+      <dd><code>watch_releases.py</code> → <code>mend_api.py</code> (2-attempt self-heal) → <code>pytest -v</code> → Risk check → PR</dd>
+
+      <dt><strong>Monitored Targets</strong></dt>
+      <dd><code>app.py</code>, <code>billing.py</code> (Stripe Atom feed default)</dd>
+
+      <dt><strong>Infrastructure Cost</strong></dt>
+      <dd>$0 (GitHub Pages + Actions free public runner + Groq free tier)</dd>
+
+      <dt><strong>Latest Run</strong></dt>
+      <dd id="last-run">Run #2 passed (12s) • PR #1 open</dd>
+    </dl>
+  </section>
+
+  <script>
+    fetch("./status.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        document.getElementById("last-run").textContent =
+          `Run #${data.run_number} (${data.status}) • ${data.risk} • Updated ${data.updated_utc}`;
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
