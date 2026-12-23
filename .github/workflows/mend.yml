@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       breaking_change:
-        description: "API breaking change notice"
+        description: "Optional override; leave blank to use live RSS watcher"
         required: false
-        default: "Stripe deprecated stripe.Charge.create(). Migrate all calls to stripe.PaymentIntent.create(amount=..., currency=..., confirm=True, payment_method=...)."
+        default: ""
   schedule:
-    - cron: "0 9 * * *" # Runs automatically every day at 9:00 AM UTC
+    - cron: "0 9 * * *"
 
 permissions:
   contents: write
@@ -26,26 +26,30 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Watch live API release feed
+        id: watcher
+        run: python watch_releases.py
+
       - name: Install dependencies
         run: pip install groq pytest
 
-      - name: Run MendAPI
+      - name: Run MendAPI multi-file migration
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          BREAKING_CHANGE: ${{ github.event.inputs.breaking_change }}
+          BREAKING_CHANGE: ${{ github.event.inputs.breaking_change || steps.watcher.outputs.notice }}
         run: python mend_api.py
 
-      - name: Verify fix with pytest
-        run: pytest test_app.py
+      - name: Verify fixes with pytest
+        run: pytest -v
 
-      - name: Open Pull Request with verified fix
+      - name: Open Pull Request with verified fixes
         uses: peter-evans/create-pull-request@v6
         with:
-          commit-message: "MendAPI: Auto-migrate deprecated Stripe Charge API"
-          title: "MendAPI: Fix deprecated stripe.Charge.create() call"
+          commit-message: "MendAPI: Multi-file API migration (verified)"
+          title: "MendAPI: Fix deprecated stripe.Charge.create() across repo"
           body: |
             ### Automated & Verified Fix by MendAPI
-            Detected a breaking change in the Stripe API (`Charge.create` deprecated).
-            - Migrated `app.py` to `stripe.PaymentIntent.create()`.
-            - Passed automated verification (`pytest test_app.py`).
+            - Monitored live release feed via `watch_releases.py`.
+            - Migrated matching files with Groq (`openai/gpt-oss-120b`).
+            - Passed `pytest -v` before opening this PR.
           branch: mendapi/fix-stripe-charge
