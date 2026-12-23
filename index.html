@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MendAPI — Dependabot for APIs</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.6; color: #111; }
+    .badge { display: inline-block; background: #eef2ff; color: #3730a3; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+    h1 { font-size: 2.5rem; margin: 0.75rem 0; line-height: 1.15; }
+    .cta { display: inline-block; margin-top: 1rem; background: #111; color: #fff; padding: 0.75rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 2.5rem; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem; }
+  </style>
+</head>
+<body>
+  <span class="badge">$0 MVP • GitHub Actions + Groq</span>
+  <h1>Self-maintaining integrations when APIs break.</h1>
+  <p>MendAPI watches vendor release feeds, scans multi-file repositories, verifies migrations with <code>pytest</code>, and opens ready-to-merge Pull Requests.</p>
+  <a class="cta" href="https://github.com/rahuldesai101/MendAPI-demo/pulls">View Live Demo PR</a>
+  <div class="grid">
+    <div class="card"><strong>1. Watch</strong><br/>Polls Atom/RSS release feeds for breaking changes.</div>
+    <div class="card"><strong>2. Patch &amp; Test</strong><br/>Rewrites affected files and runs automated tests.</div>
+    <div class="card"><strong>3. PR Ready</strong><br/>Delivers a clean diff with zero manual toil.</div>
+  </div>
+</body>
+</html>
