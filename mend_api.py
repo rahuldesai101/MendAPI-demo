@@ -1,6 +1,7 @@
 import glob
 import os
 import re
+import subprocess
 from groq import Groq
 
 client = Groq(api_key=os.environ["GROQ_API_KEY"])
@@ -10,48 +11,59 @@ breaking_change = os.environ.get(
     "Stripe deprecated stripe.Charge.create(). Migrate all calls to stripe.PaymentIntent.create(amount=..., currency=..., confirm=True, payment_method=...)."
 )
 
-# Scan Python files (excluding tests and the agent script itself)
 candidate_files = [
-    path for path in sorted(glob.glob("**/*.py", recursive=True))
-    if not path.startswith("test_") and path != "mend_api.py" and path != "watch_releases.py"
+    p for p in sorted(glob.glob("**/*.py", recursive=True))
+    if not p.startswith("test_") and p not in ("mend_api.py", "watch_releases.py")
 ]
 
-# Pre-filter to files containing the deprecated token (or migrate all if none match)
 matched_files = [
-    path for path in candidate_files
-    if "Charge.create" in open(path, "r", encoding="utf-8").read()
+    p for p in candidate_files
+    if "Charge.create" in open(p, "r", encoding="utf-8").read()
 ] or candidate_files
 
-updated_files = []
-
-for path in matched_files:
+def patch_file(path, feedback=""):
     with open(path, "r", encoding="utf-8") as f:
-        original_code = f.read()
+        code = f.read()
 
+    extra = f"\nPrevious test failure to fix:\n{feedback}\n" if feedback else ""
     prompt = f"""You are MendAPI, an automated API migration agent.
-Breaking change notice:
-{breaking_change}
-
-Update the Python code below to fix the breaking change.
-Return ONLY valid Python code. Do not include markdown fences or explanations.
+Breaking change: {breaking_change}
+{extra}
+Return ONLY valid Python code with no markdown fences or explanations.
 
 File: {path}
-Current code:
-{original_code}
+{code}
 """
-
-    response = client.chat.completions.create(
+    resp = client.chat.completions.create(
         model="openai/gpt-oss-120b",
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
+    raw = resp.choices[0].message.content.strip()
+    fixed = re.sub(r"^```(?:python)?\s*|\s*```$", "", raw, flags=re.MULTILINE).strip()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(fixed + "\n")
 
-    raw = response.choices[0].message.content.strip()
-    fixed_code = re.sub(r"^```(?:python)?\s*|\s*```$", "", raw, flags=re.MULTILINE).strip()
+def run_tests():
+    return subprocess.run(["pytest", "-q"], capture_output=True, text=True)
 
-    if fixed_code != original_code:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(fixed_code + "\n")
-        updated_files.append(path)
+# Attempt 1
+for path in matched_files:
+    patch_file(path)
 
-print("MendAPI updated files:", updated_files or "none")
+result = run_tests()
+
+# Attempt 2 (self-heal if tests failed)
+if result.returncode != 0:
+    print("Tests failed on attempt 1; retrying with traceback...")
+    traceback_text = (result.stdout + "\n" + result.stderr).strip()
+    for path in matched_files:
+        patch_file(path, feedback=traceback_text)
+    result = run_tests()
+
+# Exit with test status so the PR only opens if tests pass
+if result.returncode != 0:
+    print(result.stdout + "\n" + result.stderr)
+    raise SystemExit(1)
+
+print(f"Verified {len(matched_files)} file(s): {', '.join(matched_files)}")
