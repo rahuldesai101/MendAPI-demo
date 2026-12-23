@@ -1,40 +1,57 @@
+import glob
 import os
 import re
 from groq import Groq
 
 client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-# Accept a dynamic breaking change notice (or use the default Stripe one)
 breaking_change = os.environ.get(
     "BREAKING_CHANGE",
     "Stripe deprecated stripe.Charge.create(). Migrate all calls to stripe.PaymentIntent.create(amount=..., currency=..., confirm=True, payment_method=...)."
 )
 
-with open("app.py", "r") as f:
-    old_code = f.read()
+# Scan Python files (excluding tests and the agent script itself)
+candidate_files = [
+    path for path in sorted(glob.glob("**/*.py", recursive=True))
+    if not path.startswith("test_") and path != "mend_api.py" and path != "watch_releases.py"
+]
 
-prompt = f"""You are MendAPI, an automated API migration agent.
+# Pre-filter to files containing the deprecated token (or migrate all if none match)
+matched_files = [
+    path for path in candidate_files
+    if "Charge.create" in open(path, "r", encoding="utf-8").read()
+] or candidate_files
+
+updated_files = []
+
+for path in matched_files:
+    with open(path, "r", encoding="utf-8") as f:
+        original_code = f.read()
+
+    prompt = f"""You are MendAPI, an automated API migration agent.
 Breaking change notice:
 {breaking_change}
 
 Update the Python code below to fix the breaking change.
 Return ONLY valid Python code. Do not include markdown fences or explanations.
 
+File: {path}
 Current code:
-{old_code}
+{original_code}
 """
 
-response = client.chat.completions.create(
-    model="openai/gpt-oss-120b",
-    messages=[{"role": "user", "content": prompt}],
-    temperature=0,
-)
+    response = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0,
+    )
 
-raw = response.choices[0].message.content.strip()
-# Strip markdown code fences if the model ever includes them
-fixed_code = re.sub(r"^```(?:python)?\s*|\s*```$", "", raw, flags=re.MULTILINE).strip()
+    raw = response.choices[0].message.content.strip()
+    fixed_code = re.sub(r"^```(?:python)?\s*|\s*```$", "", raw, flags=re.MULTILINE).strip()
 
-with open("app.py", "w") as f:
-    f.write(fixed_code + "\n")
+    if fixed_code != original_code:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(fixed_code + "\n")
+        updated_files.append(path)
 
-print("MendAPI successfully updated app.py!")
+print("MendAPI updated files:", updated_files or "none")
