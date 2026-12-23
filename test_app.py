@@ -1,14 +1,16 @@
 import ast
+import glob
 
 def test_no_deprecated_charge_create():
-    with open("app.py", "r") as f:
-        source = f.read()
+    targets = [
+        path for path in sorted(glob.glob("**/*.py", recursive=True))
+        if not path.startswith("test_") and path != "mend_api.py" and path != "watch_releases.py"
+    ]
+    assert targets, "No target Python files found!"
 
-    # 1. Verify the file is valid Python syntax
-    ast.parse(source)
-
-    # 2. Verify deprecated API is gone
-    assert "Charge.create" not in source, "Deprecated stripe.Charge.create() still found!"
-
-    # 3. Verify migrated API is present
-    assert "PaymentIntent.create" in source, "Expected stripe.PaymentIntent.create() not found!"
+    for path in targets:
+        with open(path, "r", encoding="utf-8") as f:
+            source = f.read()
+        ast.parse(source)
+        assert "Charge.create" not in source, f"Deprecated Charge.create() still in {path}"
+        assert "PaymentIntent.create" in source, f"Expected PaymentIntent.create() in {path}"
