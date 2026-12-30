@@ -1,7 +1,10 @@
-# Second file with a deprecated call so MendAPI proves multi-file PRs
+import stripe
+
 def retry_charge(amount_cents):
-    return stripe.Charge.create(
+    """Create a payment intent instead of using the deprecated Charge API."""
+    return stripe.PaymentIntent.create(
         amount=amount_cents,
         currency="usd",
-        source="tok_visa"
+        payment_method="pm_card_visa",
+        confirm=True,
     )
